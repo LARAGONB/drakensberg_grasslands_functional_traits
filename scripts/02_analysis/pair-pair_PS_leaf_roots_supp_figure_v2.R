@@ -153,21 +153,22 @@ spp_plot_data <- spp_plot_data %>%
     species == "Senecio glaberrimus" ~ "SEGL"
   ))
 
-# Create nice labels (customize as needed)
+# Create nice labels
 label_lookup <- c(
-  "srl" = "SRL (m g^-1)",
-  "rd" = "RD (mm)",
-  "rtd" = "RTD (g cm^-3)",
-  "rdmc" = "RDMC (mg g^-1)",
-  "bi" = "BI",
-  "root_depth" = "Root depth (cm)",
-  "sla" = "SLA (cm² g^-1)",
-  "ldmc" = "LDMC (mg g^-1)",
-  "leaf_thickness" = "Leaf thickness (mm)",
-  "bgb_agb" = "BGB:AGB",
-  "veg_height" = "Vegetation height (cm)",
-  "belowground_biomass" = 'Belowground biomass (g)',
-  "aboveground_biomass" = 'Aboveground biomass (g)'
+  "srl" = '"scaled SRL (m g"^-1*")"',
+  "rd" = '"scaled RD (mm)"',
+  "rtd" = '"scaled RTD (g cm"^-3*")"',
+  "rdmc" = '"scaled RDMC (mg g"^-1*")"',
+  "bi" = '"scaled BI"',
+  "root_depth" = '"scaled Root depth (cm)"',
+  "sla" = '"scaled SLA (cm"^2~"g"^-1*")"',
+  "ldmc" = '"scaled LDMC (mg g"^-1*")"',
+  "leaf_thickness" = '"scaled Leaf thickness (mm)"',
+  "bgb_agb" = '"scaled BG:AG"',
+  "veg_height" = '"scaled Vegetation height (cm)"',
+  "reproductive_height" = '"scaled Reproductive height (cm)"',
+  "belowground_biomass" = '"scaled Belowground biomass (g)"',
+  "aboveground_biomass" = '"scaled Aboveground biomass (g)"'
 )
 
 result_plots <- list()
@@ -177,8 +178,11 @@ for(i in 1:length(pairs$traits)){
   x_var <- str_split(trait_pair, '~')[[1]][2]
   y_var <- str_split(trait_pair, '~')[[1]][1]
   
-  x_label <- label_lookup[x_var]
-  y_label <- label_lookup[y_var]
+  # x_label <- label_lookup[x_var]
+  # y_label <- label_lookup[y_var]
+  
+  x_label <- parse(text = label_lookup[[x_var]])
+  y_label <- parse(text = label_lookup[[y_var]])
   
   spp_data <- spp_plot_data |> 
     filter(traits == trait_pair) |> 
@@ -226,7 +230,8 @@ PS_legend <- cowplot::get_legend(result_plots[[1]])
 ps_combo_plot <- result_plots[[2]] + result_plots[[3]] + result_plots[[4]] + 
   result_plots[[5]] + result_plots[[6]] + result_plots[[7]] +
   plot_layout(guides = 'collect') &
-  plot_annotation(tag_levels = 'A', tag_suffix = '.')
+  plot_annotation(tag_levels = 'A', tag_suffix = '.') &
+  theme(axis.title = element_text(size = 10))
   # plot_annotation(tag_levels = list(c('A.','B.','', 'C.', 'D.', 'E.', 'F.', 'G.','H.'))) &
   # theme(legend.position = 'none') 
 ps_combo_plot

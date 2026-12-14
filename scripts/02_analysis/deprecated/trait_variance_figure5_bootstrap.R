@@ -1,8 +1,6 @@
 # 1. Load libraries ----
 
-#install.packages("devtools", "tidyverse", "ggplot2", "plotly", "vegan", "ggvegan", "ggrepel", "glue", "viridis", "fixest", "lmtest", "corrplot") #install if needed
-# devtools::install_github("gavinsimpson/ggvegan")
-pkgs <- c("devtools", "tidyverse", "ggplot2", "plotly", "viridis", "fixest", "lmtest", "lme4", "ggh4x", "emmeans")
+pkgs <- c("tidyverse", "ggplot2", "lme4", "ggh4x")
 lapply(pkgs, library, character.only = TRUE)
 remove(pkgs)
 
@@ -45,27 +43,6 @@ lmm_trait_variation <- trait_data |>
     source = factor(source, levels = c("Growth form", "Species", "ITV_between", "ITV_within"))) |>
   arrange(traits, source)
 
-# 
-# get_var_props <- function(fit) {
-#   vc <- as.data.frame(VarCorr(fit))
-#   vc$vcov / sum(vc$vcov) * 100
-# }
-# 
-# boot_one_trait <- function(fit, nsim = 1000) {
-#   bootMer(fit, FUN = get_var_props, nsim = nsim, 
-#           type = "parametric", .progress = "txt")
-# }
-# 
-# # then apply across your nested tibble
-# lmm_trait_variation_boot <- trait_data |> 
-#   filter(traits %in% traits_levels) |>
-#   group_by(traits) |>
-#   nest() |>
-#   mutate(
-#     model = map(data, ~ lmer(value ~ (1|growth_form) + (1|species) + (1|species:elevation_m_asl), data = .x)),
-#     boot  = map(model, boot_one_trait),
-#     ci    = map(boot, ~ as_tibble(t(apply(.x$t, 2, quantile, probs = c(0.025, 0.5, 0.975), na.rm = TRUE))))
-#   )
 
 ###
 get_var_props <- function(fit) {

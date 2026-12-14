@@ -122,7 +122,7 @@ environmental_scaled_filtered <- environmental_scaled |>
                 mean_ndvi_sum)
 
 ## RDA analyses ----------------------------------------------------------------
-# env_spp <- cbind(environmental_scaled |> 
+# env_spp <- cbind(environmental_scaled |>
 #                    dplyr::select(-elevation_m_asl,-mean_temperature_air, -tc), species = full_table$species)
 
 env_spp <- cbind(environmental_scaled_filtered, species = full_table$species)
@@ -134,8 +134,6 @@ anova.cca(rda_m, permutations = 1000)
 anova.cca(rda_m, permutations = 1000, by = "terms")
 summary(rda_m)
 vif.cca(rda_m)
-
-
 
 ### Constrained by spp ----
 rda_partial <- rda(trait_scaled ~ mean_temperature_soil + mean_ndvi_sum + Condition(species), data = env_spp)
@@ -261,8 +259,8 @@ rda_plot <- ggplot(data = site_df, aes(x = RDA1, y = RDA2)) +
                   aes(x = RDA1*4.1, y = RDA2*4.1, label = variable),
                   size = 4, fontface = "bold", color = "black") +
   labs(
-    x = glue("PCA1 ({round(prop_explained[1], 1)}% of constrained variance)"),
-    y = glue("PCA2 ({round(prop_explained[2], 1)}% of constrained variance)")) +
+    x = glue("RDA1 ({round(prop_explained[1], 1)}% of constrained variance)"),
+    y = glue("RDA2 ({round(prop_explained[2], 1)}% of constrained variance)")) +
   theme_bw(base_size = 16) +
   theme(
     axis.title = element_text(size = 16),
@@ -282,7 +280,5 @@ rda_plot
 ggsave("results/img/rda/cor_plot.png", cor_plot, 
        width = 8, height = 8, dpi = 300)
 
-ggsave("results/img/rda/rda_plot.png", rda_plot, 
+ggsave("results/img/rda/rda_plot_2.png", rda_plot, 
        width = 8, height = 8, dpi = 300)
-
-ggplot 
