@@ -105,6 +105,7 @@ var_labels <- c(
   cec = "CEC", clay = "Clay", sand = "Sand", silt = "Silt")
 
 # Cluster on 1 - |r|
+# using average linkage to group clusters together (complete will focus on the weakest pairing)
 hc  <- hclust(as.dist(1 - abs(cor_mat)), method = "average")
 ord <- c("elevation_m_asl", "ph", "tp",
          "mean_temperature_soil", "mean_temperature_near_surface", "mean_temperature_air",
@@ -116,16 +117,16 @@ cor_long <- as_tibble(cor_mat, rownames = "Var1") |>
   pivot_longer(-Var1, names_to = "Var2", values_to = "r") |>
   mutate(Var1 = factor(Var1, levels = ord),
          Var2 = factor(Var2, levels = ord)) |>
-  filter(as.integer(Var1) > as.integer(Var2))        # lower triangle only
-
+  filter(as.integer(Var1) > as.integer(Var2)) 
 cor_ord <- cor_mat[ord, ord]
 dimnames(cor_ord) <- list(var_labels[ord], var_labels[ord])
 
 # Cluster boundaries in plotted order
-cl     <- cutree(hc, k = 3)[ord]
+cl     <- cutree(hc, h = 1 - 0.7)[ord] # cut off at r = 0.7
+plot(hc)
 sizes  <- rle(as.vector(cl))$lengths
 starts <- cumsum(c(1, head(sizes, -1)))
-idx    <- c(starts, length(ord))      # start of each cluster + last variable
+idx    <- c(starts, length(ord)) # start of each cluster + last variable
 
 png("results/img/rda/cor_plot_2.png", 
     width = 8, height = 8, res = 300, units = 'in')
@@ -141,24 +142,18 @@ dev.off()
 ## Scale and center variables --------------------------------------------------
 ### Trait data ----
 trait_scaled <- decostand(full_table |> 
-                            dplyr::select(LT:'BG:AG'), method = "standardize") |> 
-  mutate(across(where(is.numeric), \(x) scale(x,
-                                              center = TRUE,
-                                              scale = TRUE)))
+                            dplyr::select(LT:'BG:AG'), method = "standardize")
 
 ### Environment data ----
 environmental_scaled <- decostand(full_table |> 
                                     dplyr::select(starts_with(c("elevation", "mean")),
-                                                  clay, cec, ph, sand, silt, tc, tn, tp), method = "standardize") |> 
-  mutate(across(where(is.numeric), \(x) scale(x,
-                                              center = TRUE,
-                                              scale = TRUE)))
-
+                                                  clay, cec, ph, sand, silt, tc, tn, tp), method = "standardize")
 
 ## Remove highly correlated variables ------------------------------------------
 ### Environment final ----
 environmental_scaled_filtered <- environmental_scaled |> 
   dplyr::select(mean_temperature_soil, tn, clay)
+env_spp <- cbind(environmental_scaled_filtered, species = full_table$species)
 
 ### With species ----
 rda_m <- rda(trait_scaled ~ ., data = env_spp)
@@ -183,6 +178,16 @@ summary(rda_partial)
 vif.cca(rda_partial)
 RsquareAdj(rda_partial)$adj.r.squared*100
 
+# Test out stepwise selection in both directions
+rda_null <- rda(trait_scaled ~ Condition(species), data = env_spp)
+
+set.seed(4321)
+rda_step <- ordiR2step(object = rda_null,   scope = formula(rda_partial),   
+                       direction = "both",   
+                       R2scope = FALSE, 
+                       Pin = 0.05, 
+                       permutations = 1000)
+
 ### Constrained by spp: individual variables ----
 #### Soil temperature ----
 rda_temp <- rda(trait_scaled ~ mean_temperature_soil + Condition(species), 
@@ -191,6 +196,9 @@ RsquareAdj(rda_temp)$adj.r.squared*100
 set.seed(4321)
 anova.cca(rda_temp, permutations = 1000)
 summary(rda_temp)
+
+# what % variance do species explain?
+RsquareAdj(rda(trait_scaled ~ species, data = env_spp))
 
 #### TN ----
 rda_tn <- rda(trait_scaled ~ tn + Condition(species), 
@@ -208,15 +216,34 @@ set.seed(4321)
 anova.cca(rda_clay, permutations = 1000)
 summary(rda_clay)
 
+### Extract scores ----
+#### Site -----
+site_scores <- scores(rda_temp, display = "sites", choices = 1)
+# Add species labels to site scores
+site_df <- as.data.frame(site_scores) |> 
+  mutate(species = full_table$species,
+         elevation = full_table$elevation_m_asl,
+         species = fct_relevel(species, "Themeda triandra", after = 2))
 
+#### Traits -----
+trait_df <- as.data.frame(scores(rda_temp, display = "species", choices = 1)) |>
+  rownames_to_column("trait") |>
+  mutate(RDA1 = RDA1)
 
+trait_df |> 
+  filter(RDA1 <= -0.3 | RDA1 >= 0.3)
 
+#### Correlate traits with RDA axis
+trait_resid <- residuals(lm(as.matrix(trait_scaled) ~ species, data = env_spp))
+lc_scores   <- scores(rda_temp, display = "lc", choices = 1)
+trait_env_cor <- cor(trait_resid, lc_scores)
 
-# Orient RDA1 so that positive values = colder (higher-elevation) sites
-temp_bp <- scores(rda_temp, display = "bp", choices = 1, scaling = 0)[1, 1]
-flip    <- ifelse(temp_bp < 0, 1, -1)
+#### Env scores ----
+env_scores <- scores(rda_temp, display = "bp", choices = 1, scaling = 0)[1, 1]
+# soil temp corr with RDA1
+env_scores
 
-#### Panel (a): trait loadings on RDA1 ----
+#### Panel a, trait loadings on RDA1
 trait_groups <- c(LT = "Leaf", LDMC = "Leaf", SLA = "Leaf",
                   BI = "Root", RD = "Root", RDMC = "Root", RTD = "Root", SRL = "Root",
                   VHeight = "Plant size", RDepth = "Plant size", `BG:AG` = "Plant size")
@@ -225,8 +252,7 @@ group_colors <- c(Leaf = "#137A36", Root = "#7E3A0A", `Plant size` = "#0072B2")
 
 load_df <- as.data.frame(scores(rda_temp, display = "species", choices = 1)) |>
   rownames_to_column("trait") |>
-  mutate(RDA1  = RDA1 * flip,
-         group = factor(trait_groups[trait], levels = names(group_colors)),
+  mutate(group = factor(trait_groups[trait], levels = names(group_colors)),
          trait = fct_reorder(trait, RDA1))
 
 p_load <- ggplot(load_df, aes(x = RDA1, y = trait, colour = group)) +
@@ -239,19 +265,18 @@ p_load <- ggplot(load_df, aes(x = RDA1, y = trait, colour = group)) +
   annotate("text", x = Inf, y = -Inf, label = "Colder, higher",
            hjust = 1, vjust = 3.2, size = 3) +
   coord_cartesian(clip = "off") +
-  labs(x = "Loading on RDA1", y = NULL, tag = "(a)") +
+  labs(x = "Loading on RDA1", y = NULL, tag = "A.") +
   theme_classic(base_size = 11) +
   theme(axis.text = element_text(colour = "black"),
         legend.position = "bottom",
         legend.title = element_text(face = "bold"))
 
-#### Panel (b): species x site scores along the temperature gradient ----
-site_df <- as.data.frame(scores(rda_temp, display = "sites", choices = 1)) |>
-  mutate(RDA1      = RDA1 * flip,
-         species   = full_table$species,
+#### Panel b, species x site scores along the temperature gradient
+site_df <- as.data.frame(site_scores) |>
+  mutate(species = full_table$species,
          elevation = full_table$elevation_m_asl,
          soil_temp = full_table$mean_temperature_soil) |>
-  arrange(species, desc(soil_temp))          # order points along the gradient
+  arrange(species, desc(soil_temp)) # order points along the gradient
 
 p_sites <- ggplot(site_df, aes(x = RDA1, y = soil_temp, colour = species)) +
   geom_vline(xintercept = 0, colour = "grey80") +
@@ -262,9 +287,9 @@ p_sites <- ggplot(site_df, aes(x = RDA1, y = soil_temp, colour = species)) +
   scale_y_reverse(
     sec.axis = sec_axis(~ ., breaks = unique(site_df$soil_temp),
                         labels = unique(site_df$elevation),
-                        name = "Elevation (m a.s.l.)")) +
+                        name = "Elevation (m asl)\n(for reference only)")) +
   labs(x = "Trait score on RDA1 per species",
-       y = "Mean soil temperature (\u00b0C)", tag = "(b)") +
+       y = "Mean soil temperature (\u00b0C)", tag = "B.") +
   theme_classic(base_size = 11) +
   theme(axis.text = element_text(colour = "black"),
         legend.position = "bottom",
@@ -279,161 +304,3 @@ ggsave('results/img/rda/trait_loading_and_trait_direction_RDA1.png',
 
 
 
-
-
-
-
-
-
-
-
-
-## RDA analyses ----------------------------------------------------------------
-env_spp <- cbind(environmental_scaled_filtered, species = full_table$species)
-
-### With species ----
-rda_m <- rda(trait_scaled ~ ., data = env_spp)
-RsquareAdj(rda_m)
-anova.cca(rda_m, permutations = 1000)
-anova.cca(rda_m, permutations = 1000, by = "terms")
-summary(rda_m)
-vif.cca(rda_m)
-
-### Constrained by spp ----
-rda_partial <- rda(trait_scaled ~ mean_temperature_soil + Condition(species), data = env_spp)
-rda_partial <- rda(trait_scaled ~ mean_temperature_soil + mean_ndvi_sum + Condition(species), data = env_spp)
-set.seed(4321)
-anova.cca(rda_partial, permutations = 1000)
-set.seed(4321)
-anova.cca(rda_partial, permutations = 1000, by = "terms")
-anova.cca(rda_partial, permutations = 1000, by = "margin")
-anova.cca(rda_partial, permutations = 1000, by = "axis")
-summary(rda_partial)
-vif.cca(rda_partial)
-RsquareAdj(rda_partial)$adj.r.squared*100
-
-### Soil----
-env_scaled_spp <- cbind(environmental_scaled, species = full_table$species)
-
-rda_soil <- rda(trait_scaled ~ tn + Condition(species + mean_temperature_soil),
-                data = env_scaled_spp)
-rda_soil <- rda(trait_scaled ~ clay + Condition(species + mean_temperature_soil),
-                data = env_scaled_spp)
-# rda_soil <- rda(trait_scaled ~ cec + ph + sand + silt + tc + tn + tp, 
-#                 data = environmental_scaled)
-RsquareAdj(rda_soil)$adj.r.squared*100
-set.seed(4321)
-anova.cca(rda_soil, permutations = 1000)
-set.seed(4321)
-anova.cca(rda_soil, permutations = 1000, by = "terms")
-set.seed(4321)
-anova.cca(rda_soil, permutations = 1000, by = "axis")
-summary(rda_soil)
-vif.cca(rda_soil)
-
-
-#### Percentage of information explained by partial model --------------------------
-percent_rda <- round(100*(summary(rda_partial)$cont$importance[2, 1:2]), 2)
-eigenvals_rda <- eigenvals(rda_partial)[1:2]  # Constrained axes only
-prop_explained <- eigenvals_rda / sum(eigenvals_rda) * 100
-
-
-### Extract scores ------------------------------------------------------------
-#### Site -----
-site_scores <- scores(rda_partial, display = "sites", choices = 1:2)
-# Add species labels to site scores
-site_df <- as.data.frame(site_scores) |> 
-  mutate(species = full_table$species,
-         elevation = full_table$elevation_m_asl,
-         species = fct_relevel(species, "Themeda triandra", after = 2))
-
-#### Traits -----
-trait_scores <- scores(rda_partial, display = "species", choices = 1:2)
-# Trait loadings
-trait_df <- as.data.frame(trait_scores) |> 
-  rownames_to_column(var = "trait")
-
-trait_df |> 
-  filter(RDA1 <= -0.3 | RDA1 >= 0.3)
-
-#### Environment ----
-env_scores <- scores(rda_partial, display = "bp", choices = 1:2)
-# Environmental vectors
-env_df <- as.data.frame(env_scores) |> 
-  rownames_to_column(var = "variable") |> 
-  mutate(variable = case_when(
-    variable == "mean_temperature_soil" ~ "Mean Soil \nTemperature (°C)",
-    variable == "mean_ndvi_sum" ~ "Summer NDVI"
-  ))
-
-#### Correlate traits with RDA axes -------
-trait_env_cor <- cor(trait_scaled, site_scores)
-
-cat("Correlation between traits and RDA axes:\n")
-print(round(trait_env_cor, 3))
-
-# Which traits are most strongly correlated with environmental gradients?
-trait_cor_df <- as.data.frame(trait_env_cor)
-trait_cor_df$trait <- rownames(trait_cor_df)
-trait_cor_df$max_cor <- apply(abs(trait_cor_df[, 1:2]), 1, max)
-
-#### Vis for RDA
-rda_plot <- ggplot(data = site_df, aes(x = RDA1, y = RDA2)) +
-  geom_hline(yintercept = 0, color = "grey90", linewidth = 1) +     
-  geom_vline(xintercept = 0, color = "grey90", linewidth = 1) +
-  stat_ellipse(aes(group = factor(elevation), linetype = factor(elevation)),
-               color = "gray50", 
-               linewidth = 0.8, 
-               level = 0.95) +
-  geom_point(aes(shape = as.factor(elevation), colour = species), 
-             size = 4) +
-  scale_colour_manual(values = species_colors, name = "Species",
-                      labels = species_labels) +
-  scale_shape_manual(values = elevation_shapes, name = "Elevation (m asl)",
-                     guide = guide_legend(
-                       override.aes = list(color = "gray50"))) +
-  scale_linetype_manual(values = elevation_ellipses, name = "Elevation (m asl)") +
-  geom_segment(data = trait_df,
-               aes(x = 0, y = 0, xend = RDA1*2.5, yend = RDA2*2.5),
-               arrow = arrow(length = unit(0.15, "cm")),
-               color = "grey10", alpha = 0.6) +
-  geom_text_repel(data = trait_df,
-                  aes(x = RDA1*3, y = RDA2*3, label = trait),
-                  size = 3, color = "grey10",
-                  max.overlaps = 20) +
-  geom_segment(data = env_df,
-               aes(x = 0, y = 0, xend = RDA1*3.5, yend = RDA2*3.5),
-               arrow = arrow(length = unit(0.3, "cm")),
-               color = "black", linewidth = 1) +
-  geom_text_repel(data = env_df,
-                  aes(x = RDA1*4.1, y = RDA2*4.1, label = variable),
-                  size = 4, fontface = "bold", color = "black",
-                  nudge_x = case_when(
-                    env_df$variable == "Summer NDVI" ~ -0.2,
-                    env_df$variable == "Mean Soil \nTemperature (°C)" ~ -0.25,
-                    TRUE ~ 0),
-                  nudge_y = case_when(
-                    env_df$variable == "Summer NDVI" ~ -0.1,
-                    env_df$variable == "Mean Soil \nTemperature (°C)" ~ 1.25,
-                    TRUE ~ 0),
-                  segment.colour = NA) +
-  labs(
-    x = glue("RDA1 ({round(prop_explained[1], 1)}% of constrained variance)"),
-    y = glue("RDA2 ({round(prop_explained[2], 1)}% of constrained variance)")) +
-  theme_bw(base_size = 16) +
-  theme(
-    axis.title = element_text(size = 16),
-    axis.text = element_text(size = 16, color = "black"),
-    axis.ticks = element_line(linewidth = 1),
-    axis.line = element_line(linewidth = 1, colour = "black"),
-    legend.title = element_text(face = "bold"),
-    legend.text = element_text(size = 16),
-    legend.key.width = unit(2, "cm"),
-    panel.grid.major = element_blank(),
-    panel.grid.minor = element_blank(),
-    plot.margin = margin(0.3, 0.3, 0.3, 0.3, "mm"),
-    aspect.ratio = 1)
-rda_plot
-
-ggsave("results/img/rda/rda_plot_2.png", rda_plot, 
-       width = 8, height = 8, dpi = 300)

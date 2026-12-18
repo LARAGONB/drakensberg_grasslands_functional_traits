@@ -565,7 +565,7 @@ contrib_roots <- ggplot(pca_traits_roots_load, aes(x = reorder_within(traits, -c
   facet_wrap(~ PC, scales = "free_x") +  
   labs(x = NULL, 
        y = "% Contribution",
-       title = "B. Roots") +
+       title = "B. Root") +
   theme_bw(base_size = 14) +
   theme(
     axis.title = element_text(),
@@ -613,7 +613,7 @@ pcs12_roots <- pca_ind_roots |>
                         labels = species_labels) +
   labs(x = glue("PCA1 ({round(e_B_roots[1] * 100, 1)}%)"),
        y = glue("PCA2 ({round(e_B_roots[2] * 100, 1)}%)"),
-       title = "B. Roots traits") +
+       title = "B. Root trait") +
   guides(
     shape = guide_legend(override.aes = list(linetype = "blank", 
                                              colour = "grey70", size = 4)),
@@ -650,7 +650,7 @@ boxplot_roots <- ggplot(aes(y = PC2, x = species, color = species), data = pca_i
   labs(
     x = "",
     y = "PC2 scores",
-    title = "B. Roots traits") +
+    title = "B. Root traits") +
   theme_bw(base_size = 14) +
   theme(
     axis.title = element_text(),
@@ -674,7 +674,7 @@ regression_roots <- ggplot(aes(y = PC1, x = elevation_m_asl), data = pca_ind_roo
   labs(
     x = "",
     y = "PC1 scores",
-    title = "B. Roots traits") +
+    title = "B. Root traits") +
   theme_bw(base_size = 14) +
   theme(
     axis.title = element_text(),

@@ -42,7 +42,9 @@ pairs <- expand_grid(trait_x = traits, trait_y = traits) |>
   filter(traits %in% c("leaf_thickness~sla", "ldmc~sla", 'ldmc~leaf_thickness',
                        'rd~srl', 'rtd~srl', 'rtd~rd',
                        'sla~srl', 'leaf_thickness~rd', 'ldmc~rtd',
-                       "aboveground_biomass~belowground_biomass", "veg_height~root_depth", "reproductive_height~veg_height"))
+                       "aboveground_biomass~belowground_biomass",
+                       "veg_height~root_depth",
+                       "reproductive_height~veg_height"))
 
 # Define grouping factor
 group <- "species"  
@@ -71,7 +73,7 @@ model_grid <- crossing(pairs, formulas) |>
     ),
     model_name = paste(traits, type, sep = "_")
   ) |> 
-  select(!formula_template)
+  dplyr::select(!formula_template)
 
 # Run GLOBAL models
 results <- model_grid |> 
@@ -145,14 +147,14 @@ spp_plot_data <- results_best_spp |>
   mutate(
     data = map2(data, predicted, ~ mutate(.x, predicted = .y))
   ) |> 
-  select(species, traits, significant, data) |> 
+  dplyr::select(species, traits, significant, data) |> 
   unnest(data)
 
 global_plot_data <- results_best |> 
   mutate(
     data = map(predicted, ~ mutate(trait_data_wide, predicted = .x))
   ) |> 
-  select(traits, significant, data) |> 
+  dplyr::select(traits, significant, data) |> 
   unnest(data)
 
 #Species order
@@ -166,23 +168,41 @@ spp_plot_data <- spp_plot_data %>%
     species == "Senecio glaberrimus" ~ "SEGL"
   ))
 
-# Create nice labels
+# # Create nice labels
+# label_lookup <- c(
+#   "srl" = '"SRL (m g"^-1*")"',
+#   "rd" = '"RD (mm)"',
+#   "rtd" = '"RTD (g cm"^-3*")"',
+#   "rdmc" = '"RDMC (mg g"^-1*")"',
+#   "bi" = '"BI"',
+#   "root_depth" = '"Root depth (cm)"',
+#   "sla" = '"SLA (cm"^2~"g"^-1*")"',
+#   "ldmc" = '"LDMC (mg g"^-1*")"',
+#   "leaf_thickness" = '"Leaf thickness (mm)"',
+#   "bgb_agb" = '"BG:AG"',
+#   "veg_height" = '"Vegetation height (cm)"',
+#   "reproductive_height" = '"Reproductive height (cm)"',
+#   "belowground_biomass" = '"Belowground biomass (g)"',
+#   "aboveground_biomass" = '"Aboveground biomass (g)"'
+# )
+
 label_lookup <- c(
-  "srl" = '"scaled SRL (m g"^-1*")"',
-  "rd" = '"scaled RD (mm)"',
-  "rtd" = '"scaled RTD (g cm"^-3*")"',
-  "rdmc" = '"scaled RDMC (mg g"^-1*")"',
+  "srl" = '"scaled SRL"',
+  "rd" = '"scaled RD"',
+  "rtd" = '"scaled RTD"',
+  "rdmc" = '"scaled RDMC"',
   "bi" = '"scaled BI"',
-  "root_depth" = '"scaled Root depth (cm)"',
-  "sla" = '"scaled SLA (cm"^2~"g"^-1*")"',
-  "ldmc" = '"scaled LDMC (mg g"^-1*")"',
-  "leaf_thickness" = '"scaled Leaf thickness (mm)"',
+  "root_depth" = '"scaled Root depth"',
+  "sla" = '"scaled SLA"',
+  "ldmc" = '"scaled LDMC"',
+  "leaf_thickness" = '"scaled Leaf thickness"',
   "bgb_agb" = '"scaled BG:AG"',
-  "veg_height" = '"scaled Vegetation height (cm)"',
-  "reproductive_height" = '"scaled Reproductive height (cm)"',
-  "belowground_biomass" = '"scaled Belowground biomass (g)"',
-  "aboveground_biomass" = '"scaled Aboveground biomass (g)"'
+  "veg_height" = '"scaled Vegetation height"',
+  "reproductive_height" = '"scaled Reproductive height"',
+  "belowground_biomass" = '"scaled Belowground biomass"',
+  "aboveground_biomass" = '"scaled Aboveground biomass"'
 )
+
 
 result_plots <- list()
 
@@ -234,31 +254,31 @@ for(i in 1:length(pairs$traits)){
 
 result_plots[[1]]
 
-# make a combined plot of all plots
-combo_plot <- result_plots[[2]] + result_plots[[3]] + result_plots[[1]] + 
-  result_plots[[7]] + result_plots[[8]] + result_plots[[5]] +
-  result_plots[[6]] + result_plots[[4]] + result_plots[[9]] +
-  plot_layout(guides = 'collect') &
-  plot_annotation(tag_levels = 'A', tag_suffix = '.')
-combo_plot
-
-ggsave(filename = 'mixed_models_trait_trait.png',
-       path = 'results/img/pairwise/',
-       width = 9.59, height = 8.00, dpi = 320)
-
-# make a combined plot of all plots
-analag_plot <- 
-  result_plots[[6]] + result_plots[[4]] + result_plots[[9]] +
-  result_plots[[10]]+
-  geom_abline(slope = 1, linewidth = 1.1, col = 'red') +
-  
-  plot_layout(guides = 'collect') &
-  plot_annotation(tag_levels = 'A', tag_suffix = '.')
-analag_plot
-
-ggsave(filename = 'mixed_models_trait_trait_analog.png',
-       path = 'results/img/pairwise/',
-       width = 9.59, height = 2.8, dpi = 320)
+# # make a combined plot of all plots
+# combo_plot <- result_plots[[2]] + result_plots[[3]] + result_plots[[1]] + 
+#   result_plots[[7]] + result_plots[[8]] + result_plots[[5]] +
+#   result_plots[[6]] + result_plots[[4]] + result_plots[[9]] +
+#   plot_layout(guides = 'collect') &
+#   plot_annotation(tag_levels = 'A', tag_suffix = '.')
+# combo_plot
+# 
+# ggsave(filename = 'mixed_models_trait_trait.png',
+#        path = 'results/img/pairwise/',
+#        width = 9.59, height = 8.00, dpi = 320)
+# 
+# # make a combined plot of all plots
+# analag_plot <- 
+#   result_plots[[6]] + result_plots[[4]] + result_plots[[9]] +
+#   result_plots[[10]]+
+#   # geom_abline(slope = 1, linewidth = 1.1, col = 'red') +
+#   
+#   plot_layout(guides = 'collect') &
+#   plot_annotation(tag_levels = 'A', tag_suffix = '.')
+# analag_plot
+# 
+# ggsave(filename = 'mixed_models_trait_trait_analog.png',
+#        path = 'results/img/pairwise/',
+#        width = 9.59, height = 2.8, dpi = 320)
 
 
 #### updated plot with AGB-BGB and VH and RD
@@ -268,29 +288,32 @@ PS_legend <- cowplot::get_legend(result_plots[[1]])
 analag_plot <- 
   result_plots[[6]] + result_plots[[4]] + result_plots[[9]] +
   result_plots[[10]]+
-  geom_abline(slope = 1, linewidth = 1.1, col = 'red') +
+  # geom_abline(slope = 1, linewidth = 1.1, col = 'red') +
   result_plots[[11]] + result_plots[[12]] +
   # cowplot::ggdraw(PS_legend) + 
   plot_annotation(tag_levels = 'A', tag_suffix = '.') +
   plot_layout(guides = 'collect') 
 analag_plot
 
-ggsave(filename = 'mixed_models_trait_trait_analog_v2.png',
+ggsave(filename = 'mixed_models_trait_trait_analog_v2.1.png',
        path = 'results/img/pairwise/',
        width = 9.59, height = 5.6, dpi = 320)
 
+trait_data_wide %>%
+  group_by(species) %>%
+  summarise(median = median(bgb_agb))
 
-# make a combined plot of all plots
-leaf_root_plot <- 
-  result_plots[[2]] + result_plots[[3]] + result_plots[[1]] + 
-  result_plots[[7]] + result_plots[[8]] + result_plots[[5]] +
-  plot_layout(guides = 'collect') &
-  plot_annotation(tag_levels = 'A', tag_suffix = '.')
-leaf_root_plot
-
-ggsave(filename = 'mixed_models_trait_trait_leaf_root_v2.png',
-       path = 'results/img/pairwise/',
-       width = 9.59, height = 2.8*2, dpi = 320)
+# # make a combined plot of all plots
+# leaf_root_plot <- 
+#   result_plots[[2]] + result_plots[[3]] + result_plots[[1]] + 
+#   result_plots[[7]] + result_plots[[8]] + result_plots[[5]] +
+#   plot_layout(guides = 'collect') &
+#   plot_annotation(tag_levels = 'A', tag_suffix = '.')
+# leaf_root_plot
+# 
+# ggsave(filename = 'mixed_models_trait_trait_leaf_root_v2.png',
+#        path = 'results/img/pairwise/',
+#        width = 9.59, height = 2.8*2, dpi = 320)
 
 #### Tidy up model summaries ----
 #### a) Global model summaries ----

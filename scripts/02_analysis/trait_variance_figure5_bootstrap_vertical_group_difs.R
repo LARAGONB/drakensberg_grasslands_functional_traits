@@ -13,18 +13,18 @@ trait_info <- tribble(
   "leaf_thickness",      "LT",         "Leaf",
   "ldmc",                "LDMC",       "Leaf",
   "sla",                 "SLA",        "Leaf",
-  "bi",                  "BI",         "Roots",
-  "rd",                  "RD",         "Roots",
-  "rdmc",                "RDMC",       "Roots",
-  "rtd",                 "RTD",        "Roots",
-  "srl",                 "SRL",        "Roots",
+  "bi",                  "BI",         "Root",
+  "rd",                  "RD",         "Root",
+  "rdmc",                "RDMC",       "Root",
+  "rtd",                 "RTD",        "Root",
+  "srl",                 "SRL",        "Root",
   "veg_height",          "VHeight",    "Plant size",
   "reproductive_height", "RepHeight",  "Plant size",
   "root_depth",          "RDepth",     "Plant size",
   "bgb_agb",             "BG:AG",      "Plant size"
 )
 
-group_levels  <- c("Leaf", "Roots", "Plant size")
+group_levels  <- c("Leaf", "Root", "Plant size")
 source_levels <- c("Species", "ITV_between", "ITV_within")  # top -> bottom of each bar
 
 # Colours (dark = Species, mid = ITV_between, light = ITV_within)
@@ -32,9 +32,9 @@ fill_cols <- c(
   "Leaf.Species"             = "#137A36",
   "Leaf.ITV_between"         = "#5BAD6F",
   "Leaf.ITV_within"          = "#9EE9A8",
-  "Roots.Species"            = "#7E3A0A",
-  "Roots.ITV_between"        = "#AB6546",
-  "Roots.ITV_within"         = "#E5987D",
+  "Root.Species"            = "#7E3A0A",
+  "Root.ITV_between"        = "#AB6546",
+  "Root.ITV_within"         = "#E5987D",
   "Plant size.Species"       = "#0072B2",
   "Plant size.ITV_between"   = "#4F94D4",
   "Plant size.ITV_within"    = "#85BFFF"
@@ -78,7 +78,7 @@ lmm_models %>% filter(singular) %>% pull(traits)
 # Point estimates (sum to 100%; saved in the table alongside the bootstrap CIs)
 lmm_trait_variation <- lmm_models %>%
   mutate(props = map(model, ~ enframe(get_var_props(.x), name = "source", value = "proportion"))) %>%
-  select(traits, props) %>%
+  dplyr::select(traits, props) %>%
   unnest(props) %>%
   ungroup() %>%
   mutate(source = rename_source(source)) %>%
@@ -112,7 +112,7 @@ lmm_trait_variation_boot <- lmm_models %>%
       out
     })
   ) %>%
-  select(traits, ci) %>%
+  dplyr::select(traits, ci) %>%
   unnest(ci) %>%
   ungroup() %>%
   mutate(source = rename_source(source))
@@ -127,7 +127,7 @@ lmm_ci_points <- lmm_trait_variation_boot %>%
   )
 
 variance_table <- lmm_trait_variation %>%
-  select(traits, trait_label, trait_group, source, proportion) %>%
+  dplyr::select(traits, trait_label, trait_group, source, proportion) %>%
   left_join(lmm_trait_variation_boot, by = c("traits", "source")) %>%
   arrange(trait_label, source)
 
@@ -146,9 +146,9 @@ boot_contrasts <- boot_long %>%
   group_by(rep, source, trait_group) %>%
   summarise(mean_prop = mean(prop), .groups = 'drop') %>%
   pivot_wider(names_from = trait_group, values_from = mean_prop) %>%
-  mutate('Leaf - Roots' = Leaf - Roots,
+  mutate('Leaf - Root' = Leaf - Root,
          'Leaf - Plant size' = Leaf - `Plant size`, 
-         'Root - Plant size' = Roots - `Plant size`) %>%
+         'Root - Plant size' = Root - `Plant size`) %>%
   dplyr::select(rep, source, contains(' - ')) %>%
   pivot_longer(-c(rep, source), names_to = "contrast", values_to = "diff") %>%
   group_by(source, contrast) %>%
@@ -158,6 +158,7 @@ boot_contrasts <- boot_long %>%
             p_boot = 2 * min(mean(diff <= 0), mean(diff >= 0)),
             .groups = "drop") 
 boot_contrasts
+write_csv(boot_contrasts, 'results/tab/bootstrap_contrasts.csv')
 
 boot_long %>%
   group_by(rep, source, trait_group) %>%
@@ -186,7 +187,7 @@ lmm_ci_points %>%
 
 lmm_ci_points %>%
   filter(traits %in% c("bgb_agb", "leaf_thickness", "rd", "root_depth", "veg_height")) %>%
-  select(traits, source, median, lower, upper) %>%
+  dplyr::select(traits, source, median, lower, upper) %>%
   mutate(across(where(is.numeric), ~ round(.x, 1)))
 
 # 6. Labels above each trait: coefficient of variation (%) with bootstrapped 95% CI ----
@@ -210,7 +211,7 @@ bar_labels <- trait_data_sub %>%
     lower = map_dbl(boot_vals, quantile, probs = 0.025, na.rm = TRUE),
     upper = map_dbl(boot_vals, quantile, probs = 0.975, na.rm = TRUE)
   ) %>%
-  select(-boot_vals) %>%
+  dplyr::select(-boot_vals) %>%
   left_join(trait_info, by = "traits") %>%
   mutate(
     trait_label = factor(trait_label, levels = trait_info$trait_label),
